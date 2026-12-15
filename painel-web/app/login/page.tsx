@@ -17,33 +17,57 @@ export default function Login() {
     setLoading(true);
     setError("");
 
-    const { data, error: loginError } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password
-      });
+    try {
+      const { data, error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password
+        });
 
-    if (loginError || !data.user) {
-      setError("E-mail ou senha inválidos.");
+      if (loginError || !data.user) {
+        setError("Falha no login: " +
+          (loginError?.message || "Usuário não encontrado"));
+        return;
+      }
+
+      const { data: sessao } =
+        await supabase.auth.getSession();
+
+      if (!sessao.session) {
+        setError("Login realizado, mas a sessão não foi salva.");
+        return;
+      }
+
+      const { data: perfil, error: perfilError } =
+        await supabase
+          .from("admin_profiles")
+          .select("id, role")
+          .eq("id", data.user.id)
+          .maybeSingle();
+
+      if (perfilError) {
+        setError("Erro ao consultar administrador: " +
+          perfilError.message);
+        return;
+      }
+
+      if (!perfil) {
+        setError("Usuário autenticado, mas perfil administrativo não encontrado.");
+        return;
+      }
+
+      if (perfil.role !== "admin") {
+        setError("Perfil encontrado, mas função não autorizada: " +
+          String(perfil.role));
+        return;
+      }
+
+      router.replace("/");
+    } catch (err) {
+      setError("Erro inesperado: " + String(err));
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: perfil, error: perfilError } =
-      await supabase
-        .from("admin_profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-    if (perfilError || perfil?.role !== "admin") {
-      await supabase.auth.signOut();
-      setError("Usuário sem autorização administrativa.");
-      setLoading(false);
-      return;
-    }
-
-    router.replace("/");
   }
 
   return (
@@ -65,18 +89,11 @@ export default function Login() {
         width: "100%",
         maxWidth: 390
       }}>
-        <h1 style={{
-          color: "#D8B45C",
-          textAlign: "center",
-          fontSize: 30
-        }}>
+        <h1 style={{ color: "#D8B45C", textAlign: "center" }}>
           MAGA LOCAL
         </h1>
 
-        <p style={{
-          color: "#aaa",
-          textAlign: "center"
-        }}>
+        <p style={{ color: "#aaa", textAlign: "center" }}>
           CENTRAL ADMINISTRATIVA
         </p>
 
@@ -87,7 +104,6 @@ export default function Login() {
           onChange={e => setEmail(e.target.value)}
           required
           style={campo}
-          placeholder="Seu e-mail"
         />
 
         <label>Senha</label>
@@ -97,29 +113,28 @@ export default function Login() {
           onChange={e => setPassword(e.target.value)}
           required
           style={campo}
-          placeholder="Sua senha"
         />
 
         {error && (
-          <p style={{ color: "#ff7777" }}>{error}</p>
+          <p style={{
+            color: "#ff7777",
+            overflowWrap: "anywhere"
+          }}>
+            {error}
+          </p>
         )}
 
-        <button
-          disabled={loading}
-          type="submit"
-          style={{
-            width: "100%",
-            padding: 14,
-            marginTop: 20,
-            background: "#D8B45C",
-            color: "#111",
-            border: 0,
-            borderRadius: 8,
-            fontWeight: "bold",
-            cursor: "pointer"
-          }}
-        >
-          {loading ? "Entrando..." : "ENTRAR"}
+        <button disabled={loading} type="submit" style={{
+          width: "100%",
+          padding: 14,
+          marginTop: 20,
+          background: "#D8B45C",
+          color: "#111",
+          border: 0,
+          borderRadius: 8,
+          fontWeight: "bold"
+        }}>
+          {loading ? "Verificando..." : "ENTRAR"}
         </button>
       </form>
     </main>
