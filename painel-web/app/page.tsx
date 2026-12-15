@@ -31,6 +31,7 @@ const { data: perfil, error } = await supabase
 console.log("USUÁRIO:", data.user.id);
 console.log("PERFIL:", perfil);
 console.log("ERRO SUPABASE:", error);
+console.log("PERFIL ADMIN COMPLETO:", perfil);
 
 if (error) {
   console.error("Erro ao consultar perfil administrativo:", error);
