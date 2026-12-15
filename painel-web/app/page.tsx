@@ -21,17 +21,29 @@ export default function Home() {
         return;
       }
 
-      const { data: perfil } = await supabase
-        .from("admin_profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .maybeSingle();
+     
+const { data: perfil, error } = await supabase
+  .from("admin_profiles")
+  .select("id, role")
+  .eq("id", data.user.id)
+  .maybeSingle();
 
-      if (perfil?.role !== "admin") {
-        await supabase.auth.signOut();
-        router.replace("/login");
-        return;
-      }
+console.log("USUÁRIO:", data.user.id);
+console.log("PERFIL:", perfil);
+console.log("ERRO SUPABASE:", error);
+
+if (error) {
+  console.error("Erro ao consultar perfil administrativo:", error);
+  setVerificando(false);
+  return;
+}
+
+if (perfil?.role !== "admin") {
+  console.error("Perfil sem autorização:", perfil);
+  setVerificando(false);
+  return;
+}
+
 
       if (ativo) {
         setEmail(data.user.email || "");
